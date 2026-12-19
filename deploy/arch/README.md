@@ -7,8 +7,10 @@ Run the gateway and Usage Keeper as two native systemd user services on a single
 Use your normal login on the target machine. You need curl, Python 3, systemd, sudo, and a recent Tailscale client already signed in with MagicDNS and HTTPS available. If packages are missing, install them on your updated Arch system with `sudo pacman -S --needed python curl git tailscale`. If needed, start `tailscaled` and run `sudo tailscale up`. Check tailnet policy for ports 8317 and 8318. Limit access to trusted personal devices, especially for the dashboard. No Funnel or public listener is needed.
 
 ```bash
-git clone --depth 1 https://github.com/jaypatel1227/cpa-usage-keeper.git keeper-arch
-cd keeper-arch/deploy/arch
+mkdir -p ~/Projects
+cd ~/Projects
+git clone --depth 1 https://github.com/jaypatel1227/cpa-usage-keeper.git
+cd cpa-usage-keeper/deploy/arch
 sudo loginctl enable-linger "$USER"
 python3 hub.py up
 ```
@@ -24,18 +26,28 @@ The management API stays local. The [Usage Keeper dashboard](https://github.com/
 
 ## Connect an account and verify
 
-You can use the installed copy from any login on the host as the same user.
+For an existing installation, run the helper from the Keeper checkout on the Arch host. Your CLIProxyAPI checkout can stay alongside it in ~/Projects. The helper uses the running installation in ~/.local/share/cpa-hub, so no reinstall or restart is needed.
+
+```bash
+cd ~/Projects/cpa-usage-keeper
+git pull --ff-only
+python3 deploy/arch/hub.py accounts
+python3 deploy/arch/hub.py connect
+```
+
+The first command after the pull lists provider and status counts without emails or tokens. The second offers Codex, Grok Build (xAI) and Devin in turn, skipping existing providers even during cooldowns. Decline any you do not want. Complete device authorization for Codex and Grok in your browser. Paste the Devin authorization code only into its terminal prompt. To add another account or renew an existing one, use `python3 deploy/arch/hub.py codex`, `grok` or `devin` individually. Run `accounts` again to confirm.
+
+For dashboard access and health checks, the original installed copy still works.
 
 ```bash
 cd ~/.local/share/cpa-hub
 python3 hub.py urls
 python3 hub.py password
-python3 hub.py codex
 python3 hub.py check
 python3 hub.py check-tailnet
 ```
 
-Use the password in the Keeper URL and complete the Codex device login in your browser. Use only accounts and clients permitted by your provider. For a headless Claude login, forward local port 54545 to the host's loopback port 54545 via SSH before running `python3 hub.py claude`. Alternatively, configure an upstream API key locally in config.yaml per the [v8 schema](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.31/config.example.yaml). Never put provider secrets in a Git checkout.
+Use the password at the Keeper URL. Use only accounts and clients permitted by your provider. For a headless Claude login, forward local port 54545 to the host's loopback port 54545 via SSH before running `python3 hub.py claude`. Alternatively, configure an upstream API key locally in config.yaml per the [v8 schema](https://github.com/router-for-me/CLIProxyAPI/blob/v8.1.31/config.example.yaml). Never put provider secrets in a Git checkout.
 
 Zero models before connecting a provider is expected. The checks exercise unauthenticated rejection, authenticated model listing, dashboard load, login and collector status. The tailnet check also expects management paths to be absent. If the host cannot connect to its own Serve address, verify from a second device. Check TLS setup and policy if access fails. Neither check spends model tokens.
 

@@ -2,6 +2,7 @@
 """Single-user CLIProxyAPI + Keeper on Arch. No root daemon or Docker required."""
 import hashlib, http.cookiejar, json, os, platform, secrets, shutil, socket
 import subprocess, sys, tarfile, tempfile, time, urllib.error, urllib.request
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path.home() / ".local/share/cpa-hub"
@@ -248,6 +249,73 @@ def urls(host):
     print(f"Keeper     https://{host}:8318/\nAPI base   https://{host}:8317/v1")
     print("Retrieve separately with: python3 hub.py password  or  python3 hub.py client")
 
+LOGINS = {
+    "codex": ("Codex", "-codex-device-login"),
+    "xai": ("Grok Build (xAI)", "-xai-login"),
+    "devin": ("Devin", "-devin-login"),
+    "claude": ("Claude", "-claude-login"),
+}
+
+def accounts():
+    """Show just provider and status counts. Keep all identifiers on the host."""
+    require((ROOT / "secrets.json").is_file(),
+            f"No hub found at {ROOT}. Run this on the Arch host as the user who installed it.")
+    data = json.loads(request(PROXY+"/v8/management/credentials", credentials()["management"]))
+    require("files" in data, "Unexpected credentials response.")
+    counts = Counter()
+    for row in data["files"] or []:
+        provider = (row.get("provider") or row.get("type") or "unknown").lower()
+        state = (row.get("status") or "unknown").lower()
+        if row.get("disabled"):
+            state = "disabled"
+        elif row.get("unavailable"):
+            state = "unavailable"
+        counts[provider, state] += 1
+    print("Hub accounts" if counts else "No hub accounts connected yet.")
+    for (provider, state), count in sorted(counts.items()):
+        name = LOGINS.get(provider, (provider,))[0]
+        print(f"  {count}  {name}  ({state})" if (name+state).isprintable() else "  Unknown entry")
+    return counts
+
+def login(provider):
+    import termios
+    require((ROOT/"bin/cli-proxy-api").is_file() and (ROOT/"config.yaml").is_file(),
+            f"Missing hub files in {ROOT}. Run this on the Arch host as the installer user.")
+    attrs = None
+    if provider == "devin":
+        require(sys.stdin.isatty(), "Use an interactive terminal for Devin.")
+        print("Paste the browser authorization code only at the Devin prompt. Input is hidden.", flush=True)
+        attrs = termios.tcgetattr(sys.stdin)
+        hidden = attrs.copy()
+        hidden[3] &= ~termios.ECHO
+        termios.tcsetattr(sys.stdin, termios.TCSADRAIN, hidden)
+    try:
+        subprocess.run([ROOT/"bin/cli-proxy-api", "-config", "config.yaml",
+                        LOGINS[provider][1], "-no-browser"], cwd=ROOT, check=True)
+    finally:
+        if attrs is not None:
+            termios.tcsetattr(sys.stdin, termios.TCSADRAIN, attrs)
+            print()
+
+def connect():
+    current = accounts()
+    for provider in ("codex", "xai", "devin"):
+        name = LOGINS[provider][0]
+        if any(key == provider for key, _ in current):
+            print(f"{name} already configured. Skipping. To sign in again, use hub.py {provider}.")
+            continue
+        if input(f"Connect {name}? [y/N] ").strip().lower() not in ("y", "yes"):
+            continue
+        try:
+            login(provider)
+        except subprocess.CalledProcessError:
+            print(f"{name} login failed. You can retry it separately.")
+            continue
+        time.sleep(2)
+        current = accounts()
+        if not any(key == provider for key, _ in current):
+            print(f"No {name} entry yet. Recheck accounts before retrying.")
+
 def main():
     os.umask(0o077)
     arg = sys.argv[1] if len(sys.argv) == 2 else ""
@@ -267,12 +335,14 @@ def main():
         check(f"https://{host}:8317", f"https://{host}:8318")
     elif arg in ("client", "password"):
         print(credentials()[arg])
-    elif arg in ("codex","claude"):
-        os.chdir(ROOT)
-        flag = "-codex-device-login" if arg == "codex" else "-claude-login"
-        run(ROOT/"bin/cli-proxy-api", "-config", "config.yaml", flag, "-no-browser")
+    elif arg == "accounts":
+        accounts()
+    elif arg == "connect":
+        connect()
+    elif arg in LOGINS or arg == "grok":
+        login("xai" if arg == "grok" else arg)
     else:
-        sys.exit("Usage: python3 hub.py up|install|serve|unserve|check|check-tailnet|urls|client|password|codex|claude")
+        sys.exit("Usage: python3 hub.py up|install|serve|unserve|check|check-tailnet|urls|client|password|accounts|connect|codex|grok|xai|devin|claude")
 
 if __name__ == "__main__":
     try:
