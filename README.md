@@ -12,6 +12,8 @@
 
 <h1 align="center">CPA Usage Keeper</h1>
 
+<p align="center"><a href="./deploy/arch/README.md"><strong>Deploy CLIProxyAPI and Keeper on Arch Linux with Tailscale</strong></a></p>
+
 <p align="center">Every flow leaves a trace.</p>
 
 <p align="center">

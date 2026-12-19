@@ -7,7 +7,7 @@ Run the gateway and Usage Keeper as two native systemd user services on a single
 Use your normal login on the target machine. You need curl, Python 3, systemd, sudo, and a recent Tailscale client already signed in with MagicDNS and HTTPS available. If packages are missing, install them on your updated Arch system with `sudo pacman -S --needed python curl git tailscale`. If needed, start `tailscaled` and run `sudo tailscale up`. Check tailnet policy for ports 8317 and 8318. Limit access to trusted personal devices, especially for the dashboard. No Funnel or public listener is needed.
 
 ```bash
-git clone --depth 1 --branch deploy/arch https://github.com/jaypatel1227/cpa-usage-keeper.git keeper-arch
+git clone --depth 1 https://github.com/jaypatel1227/cpa-usage-keeper.git keeper-arch
 cd keeper-arch/deploy/arch
 sudo loginctl enable-linger "$USER"
 python3 hub.py up
@@ -87,4 +87,4 @@ systemctl --user disable --now cpa-keeper cpa-hub
 
 ## Source and tests
 
-The branch pins checksummed upstream [CLIProxyAPI v8.1.31](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.1.31) and [Keeper v2.2.3](https://github.com/Willxup/cpa-usage-keeper/releases/tag/v2.2.3) Linux releases for x86_64 and aarch64. This runs stock releases. Local source edits need a rebuild and binary replacement. The matching proxy source is on [deploy/base-v8.1.31](https://github.com/jaypatel1227/CLIProxyAPI/tree/deploy/base-v8.1.31). Run `python3 -B -m unittest -v` in deploy/arch for offline installer tests.
+The installer pins checksummed upstream [CLIProxyAPI v8.1.31](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.1.31) and [Keeper v2.2.3](https://github.com/Willxup/cpa-usage-keeper/releases/tag/v2.2.3) Linux releases for x86_64 and aarch64. This runs stock releases. Local source edits need a rebuild and binary replacement. The matching proxy source is on [main](https://github.com/jaypatel1227/CLIProxyAPI/tree/main). Run `python3 -B -m unittest -v` in deploy/arch for offline installer tests.
